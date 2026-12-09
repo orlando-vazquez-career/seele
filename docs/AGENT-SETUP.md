@@ -5,8 +5,8 @@ under the `seele_*` namespace (or `mnema_*` with `--tool-prefix mnema`
 for ENGRAM/MNEMA compat — see [`ENGRAM-MIGRATION.md`](ENGRAM-MIGRATION.md)).
 
 `seele setup` is a wizard that wires SEELE into your agent's MCP config
-file with an atomic write + backup of the previous content. Three
-agents are implemented in v0.1; five are skeleton (validate the agent
+file with an atomic write + backup of the previous content. Six
+agents are implemented; five are skeleton (validate the agent
 name but do not yet write a real config).
 
 | Agent | Status |
@@ -14,6 +14,9 @@ name but do not yet write a real config).
 | `claude-code` | ✅ implemented |
 | `cursor` | ✅ implemented |
 | `windsurf` | ✅ implemented |
+| `kimi-code` | implemented |
+| `antigravity` | implemented |
+| `codex` | implemented |
 | `opencode` | 🟡 skeleton (returns `NotImplemented`; lands v0.2) |
 | `aider` | 🟡 skeleton |
 | `cody` | 🟡 skeleton |
@@ -63,9 +66,36 @@ seele setup --agent windsurf
 Writes to `~/.codeium/windsurf/mcp_config.json`. Backup, atomic write,
 same flow.
 
+## Antigravity
+
+```bash
+seele setup --agent antigravity
+```
+
+Writes to `~/.gemini/config/mcp_config.json` under `mcpServers.seele`
+with `command = <path-to-seele>` and `args = ["mcp"]`.
+
+## Codex
+
+```bash
+seele setup --agent codex --dry-run
+seele setup --agent codex
+```
+
+Writes the user configuration at `~/.codex/config.toml`, or
+`$CODEX_HOME/config.toml` when `CODEX_HOME` is set. The installer adds
+`[mcp_servers.seele]` with `command = "seele"` and `args = ["mcp"]`.
+Use `--seele-binary` if Codex needs an absolute executable path. Existing
+TOML settings, comments, other servers, and SEELE options are retained;
+an existing SEELE HTTP URL or incompatible arguments produce an error.
+The default backup and atomic write apply. The dry-run preview summarizes
+the change without printing other server settings or secrets. This command
+configures the user scope; it has no project-scope option.
+
 ## Doing it manually
 
-The wizard is convenience — the format is just MCP-standard JSON.
+The wizard is a convenience. The example below is MCP-standard JSON;
+Codex uses TOML as shown above.
 If your agent isn't supported yet, drop this snippet into its MCP
 config:
 

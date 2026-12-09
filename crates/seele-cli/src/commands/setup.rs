@@ -8,7 +8,7 @@ use crate::output;
 
 #[derive(ClapArgs, Debug)]
 pub struct Args {
-    /// Agent name (e.g. `claude-code`, `cursor`, `windsurf`). For the
+    /// Agent name (e.g. `claude-code`, `cursor`, `codex`). For the
     /// full list, run `seele setup --list`.
     #[arg(long)]
     pub agent: Option<String>,

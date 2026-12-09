@@ -11,12 +11,15 @@
 //! - **Backup**: copia del archivo a `.bak.<timestamp>` antes de tocarlo.
 //! - **Dry-run**: muestra el diff sin escribir.
 //!
-//! ## Agentes en v0.1
+//! ## Agentes implementados
 //!
 //! Implementados (full install + dry-run + idempotente):
 //! - `claude-code` — `~/.claude.json` `mcpServers` entry.
 //! - `cursor` — `~/.cursor/mcp.json` `mcpServers` entry.
 //! - `windsurf` — `~/.codeium/windsurf/mcp_config.json` entry.
+//! - `kimi-code` — `~/.kimi-code/mcp.json` entry.
+//! - `antigravity` — `~/.gemini/config/mcp_config.json` entry.
+//! - `codex` — `~/.codex/config.toml` (or `CODEX_HOME/config.toml`).
 //!
 //! Skeleton (declarados, no implementados — `install("opencode", ...)` →
 //! `SetupError::NotImplemented`. v0.2 los completa):
@@ -56,7 +59,7 @@ pub struct InstallReport {
     pub config_path: PathBuf,
     pub outcome: Outcome,
     /// When `dry_run = true`, no file was modified; this string is the
-    /// JSON that would have been written.
+    /// preview of the proposed change (without unrelated config values).
     pub preview: Option<String>,
     /// Path of the backup file, if a backup was made.
     pub backup_path: Option<PathBuf>,
