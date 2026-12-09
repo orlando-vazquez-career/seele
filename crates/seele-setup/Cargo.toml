@@ -15,6 +15,7 @@ thiserror.workspace = true
 tracing.workspace = true
 chrono.workspace = true
 dirs = "5"
+toml_edit = "0.22"
 
 [dev-dependencies]
 tempfile.workspace = true

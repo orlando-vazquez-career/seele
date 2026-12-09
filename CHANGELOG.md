@@ -25,6 +25,17 @@ SemVer marcado._
   configurada decide; si no hay ejecutable, warning `graphify-not-found` y
   exit 0; si corre y falla, exit 1. Siempre pasa `--no-label` (ningún LLM).
   Tests unitarios + e2e (`graph_e2e.rs`). Doc: `docs/GRAPHIFY.md`.
+- **`seele setup`: instaladores de `codex` y `antigravity`** — `codex` agrega o
+  actualiza `[mcp_servers.seele]` en `$CODEX_HOME/config.toml` (o en
+  `~/.codex/config.toml` si la variable no está definida) con `toml_edit`:
+  conserva comentarios, otros servidores, las opciones propias de `seele` y el
+  fin de línea del archivo, y sin `--seele-binary` no cambia un `command`
+  existente. No escribe si el TOML es inválido, si `mcp_servers.seele` ya usa
+  una URL HTTP o si sus `args` no invocan `mcp`. El `--dry-run` resume el
+  cambio sin mostrar la configuración de otros servidores. `antigravity`
+  escribe `mcpServers.seele` en `~/.gemini/config/mcp_config.json`. Con esto
+  `seele setup --all` configura seis agentes en vez de cuatro. Tests e2e en
+  `crates/seele-setup/tests/install_e2e.rs`. Doc: `docs/AGENT-SETUP.md`.
 
 ### Fixed
 

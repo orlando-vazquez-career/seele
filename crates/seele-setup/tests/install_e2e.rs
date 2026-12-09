@@ -184,6 +184,178 @@ fn kimi_code_is_listed_as_implemented() {
     );
 }
 
+// -------- antigravity --------
+
+#[test]
+fn antigravity_creates_new_config_if_absent() {
+    let home = TempDir::new().unwrap();
+    let report = install("antigravity", &opts_for(&home)).unwrap();
+
+    assert_eq!(report.outcome, Outcome::Created);
+    assert_eq!(report.agent, "antigravity");
+    assert_eq!(
+        report.config_path,
+        home.path()
+            .join(".gemini")
+            .join("config")
+            .join("mcp_config.json")
+    );
+
+    let v = read_json(&report.config_path);
+    assert_eq!(v["mcpServers"]["seele"]["command"], "/usr/local/bin/seele");
+    assert_eq!(v["mcpServers"]["seele"]["args"], serde_json::json!(["mcp"]));
+}
+
+// -------- codex --------
+
+#[test]
+fn codex_creates_toml_in_test_home_with_spaced_binary_path() {
+    let home = TempDir::new().unwrap();
+    let mut opts = opts_for(&home);
+    opts.seele_binary = Some(PathBuf::from(r"C:\Program Files\SEELE\seele.exe"));
+    let report = install("codex", &opts).unwrap();
+    assert_eq!(report.outcome, Outcome::Created);
+    assert_eq!(report.config_path, home.path().join(".codex/config.toml"));
+    let raw = std::fs::read_to_string(&report.config_path).unwrap();
+    let doc = raw.parse::<toml_edit::DocumentMut>().unwrap();
+    assert_eq!(
+        doc["mcp_servers"]["seele"]["command"].as_str(),
+        Some(r"C:\Program Files\SEELE\seele.exe")
+    );
+    assert_eq!(
+        doc["mcp_servers"]["seele"]["args"]
+            .as_array()
+            .unwrap()
+            .get(0)
+            .unwrap()
+            .as_str(),
+        Some("mcp")
+    );
+}
+
+#[test]
+fn codex_preserves_other_servers_comments_crlf_and_custom_seele_options() {
+    let home = TempDir::new().unwrap();
+    let path = home.path().join(".codex/config.toml");
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let before = "# personal settings\r\nmodel = \"gpt-6\"\r\n\r\n[mcp_servers.other]\r\ncommand = \"other\" # keep me\r\n\r\n[mcp_servers.other.env]\r\nTOKEN = \"secret-value\"\r\n\r\n[mcp_servers.seele]\r\ncommand = \"old-seele\" # keep target comment\r\nargs = [\"mcp\", \"--db\", \"C:\\\\db path\\\\seele.db\"]\r\nenabled = false\r\n\r\n[mcp_servers.seele.env]\r\nSEELE_TOKEN = \"secret-too\"\r\n";
+    std::fs::write(&path, before).unwrap();
+    let first = install("codex", &opts_for(&home)).unwrap();
+    assert_eq!(first.outcome, Outcome::Updated);
+    let backup = first.backup_path.unwrap();
+    assert_eq!(std::fs::read_to_string(backup).unwrap(), before);
+    let after = std::fs::read_to_string(&path).unwrap();
+    assert!(after.contains("# personal settings\r\n"));
+    assert!(after.contains("command = \"other\" # keep me\r\n"));
+    assert!(after.contains("# keep target comment\r\n"));
+    assert!(after.contains("TOKEN = \"secret-value\"\r\n"));
+    assert!(after.contains("SEELE_TOKEN = \"secret-too\"\r\n"));
+    assert!(
+        !after.replace("\r\n", "").contains('\n'),
+        "must keep CRLF line endings"
+    );
+    let doc = after.parse::<toml_edit::DocumentMut>().unwrap();
+    assert_eq!(
+        doc["mcp_servers"]["seele"]["command"].as_str(),
+        Some("/usr/local/bin/seele")
+    );
+    assert_eq!(
+        doc["mcp_servers"]["seele"]["args"]
+            .as_array()
+            .unwrap()
+            .len(),
+        3
+    );
+    assert_eq!(
+        doc["mcp_servers"]["seele"]["enabled"].as_bool(),
+        Some(false)
+    );
+    let second = install("codex", &opts_for(&home)).unwrap();
+    assert_eq!(second.outcome, Outcome::Unchanged);
+    assert!(second.backup_path.is_none());
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), after);
+}
+
+#[test]
+fn codex_adds_to_inline_mcp_servers_without_losing_existing_entry() {
+    let home = TempDir::new().unwrap();
+    let path = home.path().join(".codex/config.toml");
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(
+        &path,
+        "mcp_servers = { other = { command = 'other', args = [] } } # inline\n",
+    )
+    .unwrap();
+    let report = install("codex", &opts_for(&home)).unwrap();
+    assert_eq!(report.outcome, Outcome::Added);
+    let raw = std::fs::read_to_string(&path).unwrap();
+    assert!(raw.contains("# inline"));
+    let doc = raw.parse::<toml_edit::DocumentMut>().unwrap();
+    assert_eq!(
+        doc["mcp_servers"]["other"]["command"].as_str(),
+        Some("other")
+    );
+    assert_eq!(
+        doc["mcp_servers"]["seele"]["command"].as_str(),
+        Some("/usr/local/bin/seele")
+    );
+}
+
+#[test]
+fn codex_keeps_existing_binary_and_global_flags_without_explicit_override() {
+    let home = TempDir::new().unwrap();
+    let path = home.path().join(".codex/config.toml");
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let raw = "[mcp_servers.seele]\ncommand = 'C:\\Program Files\\SEELE\\seele.exe'\nargs = ['--db', 'C:\\data path\\seele.db', 'mcp']\nenabled = true\n";
+    std::fs::write(&path, raw).unwrap();
+    let mut opts = opts_for(&home);
+    opts.seele_binary = None;
+    let report = install("codex", &opts).unwrap();
+    assert_eq!(report.outcome, Outcome::Unchanged);
+    assert!(report.backup_path.is_none());
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), raw);
+}
+
+#[test]
+fn codex_rejects_malformed_or_incompatible_config_without_touching_it() {
+    let home = TempDir::new().unwrap();
+    let path = home.path().join(".codex/config.toml");
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    for raw in [
+        "model = [",
+        "mcp_servers = 2\n",
+        "[mcp_servers.seele]\nurl = 'https://example.test/mcp'\n",
+        "[mcp_servers.seele]\nargs = ['serve']\n",
+    ] {
+        std::fs::write(&path, raw).unwrap();
+        let err = install("codex", &opts_for(&home)).unwrap_err();
+        assert!(err.to_string().contains("invalid existing config"), "{err}");
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), raw);
+    }
+    let secret = "TOKEN_SECRET = 'private'\n[broken\n";
+    std::fs::write(&path, secret).unwrap();
+    let err = install("codex", &opts_for(&home)).unwrap_err();
+    assert!(!err.to_string().contains("TOKEN_SECRET"));
+    assert!(!err.to_string().contains("private"));
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), secret);
+}
+
+#[test]
+fn codex_dry_run_does_not_expose_unrelated_secret_or_write() {
+    let home = TempDir::new().unwrap();
+    let path = home.path().join(".codex/config.toml");
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let raw = "[mcp_servers.other.env]\nTOKEN = 'private-value'\n";
+    std::fs::write(&path, raw).unwrap();
+    let mut opts = opts_for(&home);
+    opts.dry_run = true;
+    let report = install("codex", &opts).unwrap();
+    assert_eq!(report.outcome, Outcome::DryRun);
+    assert!(!report.preview.unwrap().contains("private-value"));
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), raw);
+    assert!(report.backup_path.is_none());
+}
+
 // -------- skeleton agents --------
 
 #[test]
@@ -243,6 +415,8 @@ fn all_agent_names_includes_implemented_and_skeleton() {
         "cursor",
         "windsurf",
         "kimi-code",
+        "antigravity",
+        "codex",
         "opencode",
         "aider",
         "cody",
@@ -251,4 +425,36 @@ fn all_agent_names_includes_implemented_and_skeleton() {
     ] {
         assert!(names.contains(&expected), "missing {expected} from list");
     }
+}
+
+#[test]
+fn setup_all_installs_six_agents_only_in_test_home() {
+    let home = TempDir::new().unwrap();
+    let implemented = seele_setup::implemented_agent_names();
+    assert_eq!(
+        implemented,
+        vec![
+            "claude-code",
+            "cursor",
+            "windsurf",
+            "kimi-code",
+            "antigravity",
+            "codex"
+        ]
+    );
+    for name in implemented {
+        let report = install(name, &opts_for(&home)).unwrap();
+        assert_eq!(report.outcome, Outcome::Created, "{name}");
+        assert!(report.config_path.starts_with(home.path()), "{name}");
+    }
+    let antigravity = read_json(&home.path().join(".gemini/config/mcp_config.json"));
+    assert_eq!(
+        antigravity["mcpServers"]["seele"]["args"],
+        serde_json::json!(["mcp"])
+    );
+    let kimi = read_json(&home.path().join(".kimi-code/mcp.json"));
+    assert_eq!(
+        kimi["mcpServers"]["seele"]["args"],
+        serde_json::json!(["mcp"])
+    );
 }

@@ -34,7 +34,7 @@ seele save "WAL is faster than DELETE for crash recovery" \
 # Search it back (hybrid FTS + vec)
 seele search "crash recovery" --project notes
 
-# Wire SEELE into Claude Code (also: cursor, windsurf, antigravity)
+# Wire SEELE into Claude Code (also: cursor, windsurf, kimi-code, antigravity, codex)
 seele setup --agent claude-code
 
 # Or run as MCP server directly
