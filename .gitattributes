@@ -1,0 +1,5 @@
+# Historical Windows database checksums require these exact checkout EOLs.
+# This pins V1-V3 for that database; other historical checkouts may differ.
+crates/seele-storage/src/migrations/V001__initial_schema.sql text eol=lf
+crates/seele-storage/src/migrations/V002__embeddings_meta.sql text eol=crlf
+crates/seele-storage/src/migrations/V003__drop_user_prompts.sql text eol=lf

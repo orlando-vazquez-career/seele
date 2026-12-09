@@ -113,6 +113,14 @@ SemVer marcado._
 
 ### Changed
 
+- **Fin de línea de las migraciones V1 a V3 fijado en el checkout (cambio de
+  comportamiento al compilar desde fuente)** — `.gitattributes` fija el fin de
+  línea de los tres SQL embebidos (V001 y V003 en LF, V002 en CRLF) y dos tests
+  de `seele-storage` fijan sus bytes y sus checksums de refinery, que son los
+  de la base histórica creada en Windows. Un binario compilado desde un
+  checkout con otro fin de línea embebía otros checksums para esas
+  migraciones: una base creada con ese binario puede no coincidir con los que
+  quedan fijados acá.
 - **CORS pasa de permisivo a allowlist exacta (cambio de comportamiento)** — `seele serve`
   con al menos un `--cors-allow` respondía `Access-Control-Allow-Origin: *` a cualquier
   origen, no solo a los declarados; como `kairos up` siempre pasa uno, cualquier página del
