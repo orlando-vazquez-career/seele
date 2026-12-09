@@ -28,12 +28,14 @@ mod historical_checksum_tests {
             (3, 17_224_506_726_636_910_109_u64),
         ];
         let runner = migrations::runner();
-        let actual: Vec<(u32, u64)> = runner
+        let mut actual: Vec<(u32, u64)> = runner
             .get_migrations()
             .iter()
             .filter(|migration| migration.version() <= 3)
             .map(|migration| (migration.version(), migration.checksum()))
             .collect();
+        // The embed macro yields migrations in directory order, which varies by filesystem.
+        actual.sort_unstable();
         assert_eq!(actual, expected);
     }
 
